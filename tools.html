@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f5f0">
+    <meta name="description" content="FÈRÈSÉ tools — calculate pleated net frame prices and cutting lists, and generate frame invoices as PDF.">
+    <title>Tools | FÈRÈSÉ Blinds &amp; Nets</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="tools/tools.css">
+    <script src="script.js" defer></script>
+    <script type="module" src="tools/tools.js"></script>
+  </head>
+  <body>
+    <div class="topline">
+      <span>Pleated nets, made to fit your space.</span>
+      <a href="https://www.tiktok.com/@blindsandnetsabuja" target="_blank" rel="noreferrer">Abuja, Nigeria <span aria-hidden="true">↗</span></a>
+    </div>
+
+    <header class="site-header">
+      <a class="brand" href="index.html" aria-label="FÈRÈSÉ Blinds & Nets home">
+        <img src="assets/ferese-logo.png" alt="FÈRÈSÉ Blinds & Nets">
+      </a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation" aria-label="Open menu">
+        <span></span><span></span>
+      </button>
+      <nav class="navigation" id="primary-navigation" aria-label="Main navigation">
+        <a href="index.html#solutions">What we make</a>
+        <a href="index.html#work">Our work</a>
+        <a href="index.html#process">How it works</a>
+        <a href="tools.html" aria-current="page">Tools</a>
+        <a class="nav-cta" href="index.html#contact">Get a quote <span aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+
+    <main class="tools-page">
+      <div class="tools-head">
+        <p class="eyebrow"><span class="eyebrow-line"></span> Internal tools</p>
+        <h1>Frame calculator &amp;<br><em>invoice generator.</em></h1>
+        <p>Price a pleated net frame with its cutting list, or build a full invoice and download it as a PDF. Everything runs in your browser — nothing is uploaded.</p>
+      </div>
+
+      <div class="tools-tabs" role="tablist" aria-label="Tools">
+        <button class="tools-tab" type="button" role="tab" id="tab-calculator" aria-controls="panel-calculator" aria-selected="true">Frame Calculator</button>
+        <button class="tools-tab" type="button" role="tab" id="tab-invoice" aria-controls="panel-invoice" aria-selected="false">Invoice Generator</button>
+      </div>
+
+      <section class="tools-panel" id="panel-calculator" role="tabpanel" aria-labelledby="tab-calculator">
+        <div id="frame-calculator"></div>
+      </section>
+
+      <section class="tools-panel" id="panel-invoice" role="tabpanel" aria-labelledby="tab-invoice" hidden>
+        <div id="invoice-generator"></div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <a class="footer-brand" href="index.html">FÈRÈSÉ <span>BLINDS &amp; NETS</span></a>
+      <p>Pleated nets, made to measure in Abuja</p>
+      <div class="footer-links">
+        <a href="https://www.tiktok.com/@blindsandnetsabuja" target="_blank" rel="noreferrer">TikTok</a>
+        <a href="https://www.instagram.com/windowblindsaandnets/" target="_blank" rel="noreferrer">Instagram</a>
+        <a href="https://wa.me/2348146552187" target="_blank" rel="noreferrer">WhatsApp</a>
+        <span>© <span id="year"></span> FÈRÈSÉ</span>
+      </div>
+    </footer>
+  </body>
+</html>
