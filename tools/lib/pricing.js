@@ -11,10 +11,10 @@ export const FINISH_TYPES = ['Nets Only', 'Blind Only', 'Blind and Net'];
 
 // Rate (₦) per square metre, keyed by finish type then frame type.
 export const FINISH_PRICING = {
-  'Nets Only': { small: 28500, big: 29500 },
-  'Blind Only': { small: 50000, big: 50000 },
-  'Blind only': { small: 50000, big: 50000 }, // legacy casing
-  'Blind and Net': { small: 65000, big: 65000 },
+  'Nets Only': { small: 38500, big: 45000 },
+  'Blind Only': { small: 60000, big: 70000 },
+  'Blind only': { small: 60000, big: 70000 }, // legacy casing
+  'Blind and Net': { small: 75000, big: 85000 },
 };
 
 export const DEFAULT_FINISH = 'Nets Only';

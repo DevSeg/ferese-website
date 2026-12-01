@@ -239,13 +239,42 @@ export const mountInvoiceGenerator = (root) => {
       .join('');
   };
 
+  // Recomputes prices, badges, cutting lists and totals in place, without
+  // touching the inputs — so typing is never interrupted by a re-render.
+  const refreshFrames = () => {
+    frames.forEach((f, i) => {
+      const article = framesEl.querySelector(`article[data-index="${i}"]`);
+      if (!article) return;
+      const overrides = Object.keys(DEFAULTS).filter((field) => f[field] !== defaults[field]).length;
+
+      const priceEl = article.querySelector('.calc-frame-price');
+      if (priceEl) priceEl.textContent = formatNaira(framePrice(f));
+
+      const badgeEl = article.querySelector('.calc-badge');
+      if (badgeEl) badgeEl.textContent = f.frame_type;
+
+      const summary = article.querySelector('.calc-specs-wrap > summary');
+      if (summary) {
+        summary.textContent = `Edit frame specs${overrides > 0 ? ` (${overrides} override${overrides > 1 ? 's' : ''})` : ''}`;
+      }
+
+      const breakdown = article.querySelector('.calc-breakdown');
+      if (breakdown) {
+        breakdown.querySelector('ul').innerHTML = generateCuttingList(f)
+          .map((m) => `<li>${m.material_name}: ${m.quantity} × ${m.cut_length} <span>${m.notes}</span></li>`)
+          .join('');
+      }
+    });
+    renderTotals();
+  };
+
   const renderFrames = () => {
     frameCountEl.textContent = String(frames.length);
     framesEl.innerHTML = frames
       .map((f, i) => {
         const overrides = Object.keys(DEFAULTS).filter((field) => f[field] !== defaults[field]).length;
         return `
-        <article class="calc-frame">
+        <article class="calc-frame" data-index="${i}">
           <header class="calc-frame-head">
             <div>
               <strong>Frame ${i + 1}</strong>
@@ -289,7 +318,7 @@ export const mountInvoiceGenerator = (root) => {
         </article>`;
       })
       .join('');
-    renderTotals();
+    refreshFrames();
   };
 
   const showError = (message) => {
@@ -365,13 +394,13 @@ export const mountInvoiceGenerator = (root) => {
     if (!field) return;
     if (el.dataset.prefix === 'default') {
       defaults = { ...defaults, [field]: el.value };
-      renderFrames();
+      refreshFrames();
       return;
     }
     const index = Number(el.dataset.index);
     if (Number.isNaN(index) || !frames[index]) return;
     frames[index] = { ...frames[index], [field]: el.value };
-    renderFrames();
+    refreshFrames();
   });
 
   form.addEventListener('change', (event) => {

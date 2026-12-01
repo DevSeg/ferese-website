@@ -140,6 +140,72 @@ export const mountFrameCalculator = (root) => {
   const framesEl = root.querySelector('[data-role="frames"]');
   const totalEl = root.querySelector('[data-role="total"]');
 
+  // Recomputes prices, badges and the cutting list in place, without touching
+  // the inputs — so typing is never interrupted by a re-render.
+  const refresh = () => {
+    frames.forEach((f, i) => {
+      const article = framesEl.querySelector(`article[data-index="${i}"]`);
+      if (!article) return;
+      const price = calculateFramePrice(
+        f.frame_type,
+        f.width,
+        f.height,
+        f.panel_type,
+        f.number_of_doors,
+        f.finish_type
+      );
+      const qty = quantityOf(f);
+      const overrides = SPEC_FIELDS.filter((field) => f[field] !== defaults[field]).length;
+
+      const priceEl = article.querySelector('.calc-frame-price');
+      if (priceEl) priceEl.textContent = formatNaira(price * qty);
+
+      const badgeEl = article.querySelector('.calc-badge');
+      if (badgeEl) badgeEl.textContent = f.frame_type;
+
+      const warnEl = article.querySelector('.calc-badge-warn');
+      if (warnEl) {
+        if (overrides > 0) {
+          warnEl.textContent = `${overrides} override${overrides > 1 ? 's' : ''}`;
+        } else {
+          warnEl.remove();
+        }
+      } else if (overrides > 0) {
+        badgeEl?.insertAdjacentHTML(
+          'afterend',
+          `<span class="calc-badge calc-badge-warn">${overrides} override${overrides > 1 ? 's' : ''}</span>`
+        );
+      }
+
+      const summary = article.querySelector('.calc-specs-wrap > summary');
+      if (summary) {
+        summary.textContent = `Edit frame specs${overrides > 0 ? ` (${overrides} override${overrides > 1 ? 's' : ''})` : ''}`;
+      }
+
+      // Replace only the breakdown's contents so the element (and any focus
+      // inside it) survives the update.
+      const breakdown = article.querySelector('.calc-breakdown');
+      if (breakdown) {f
+        const template = document.createElement('template');
+        template.innerHTML = breakdownHtml(f).trim();
+        const next = template.content.firstElementChild;
+        if (next) {
+          breakdown.replaceChildren(...next.childNodes);
+          breakdown.className = next.className;
+        }
+      }
+    });
+
+    const total = frames.reduce(
+      (sum, f) =>
+        sum +
+        calculateFramePrice(f.frame_type, f.width, f.height, f.panel_type, f.number_of_doors, f.finish_type) *
+          quantityOf(f),
+      0
+    );
+    totalEl.textContent = formatNaira(total);
+  };
+
   const render = () => {
     framesEl.innerHTML = frames
       .map((f, i) => {
@@ -190,14 +256,7 @@ export const mountFrameCalculator = (root) => {
       })
       .join('');
 
-    const total = frames.reduce(
-      (sum, f) =>
-        sum +
-        calculateFramePrice(f.frame_type, f.width, f.height, f.panel_type, f.number_of_doors, f.finish_type) *
-          quantityOf(f),
-      0
-    );
-    totalEl.textContent = formatNaira(total);
+    refresh();
   };
 
   root.addEventListener('input', (event) => {
@@ -207,14 +266,14 @@ export const mountFrameCalculator = (root) => {
 
     if (el.dataset.prefix === 'default') {
       defaults = { ...defaults, [field]: el.value };
-      render();
+      refresh();
       return;
     }
 
     const index = Number(el.dataset.index);
     if (Number.isNaN(index) || !frames[index]) return;
     frames[index] = { ...frames[index], [field]: el.value };
-    render();
+    refresh();
   });
 
   root.addEventListener('change', (event) => {
