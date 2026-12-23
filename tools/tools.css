@@ -164,6 +164,8 @@
 .inv-notes { margin-top: 14px; }
 .inv-summary { display: grid; gap: 8px; }
 .inv-summary > div { display: flex; justify-content: space-between; font-size: 12px; }
+.inv-summary > [hidden],
+.inv-card label[hidden] { display: none !important; }
 .inv-summary strong { font-weight: 700; }
 .inv-grand { margin-top: 6px; }
 .inv-grand strong { color: var(--orange); }

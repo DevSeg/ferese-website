@@ -162,11 +162,13 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
         <section class="inv-card">
           <h3>Customer</h3>
           <div class="calc-grid">
+            <label>Quote Number<input type="text" data-role="document-number" value="${escapeHtml(nextQuoteNumber(quotes.map((quote) => quote.quote_number)))}" autocomplete="off" required></label>
             <label>Name *<input type="text" data-customer="name" autocomplete="name"></label>
             <label>Phone *<input type="tel" data-customer="phone" autocomplete="tel"></label>
             <label>Email<input type="email" data-customer="email" autocomplete="email"></label>
             <label>WhatsApp<input type="tel" data-customer="whatsapp"></label>
           </div>
+          <p class="calc-hint">The quote number is generated automatically and can be changed. Each saved quote must have a unique number.</p>
         </section>
 
         <section class="inv-card inv-card-accent">
@@ -424,7 +426,7 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
       .join('');
   };
 
-  const buildQuote = () => {
+  const buildQuote = (quoteNumber) => {
     const now = new Date();
     const validUntil = new Date(now);
     validUntil.setDate(validUntil.getDate() + QUOTE_VALIDITY_DAYS);
@@ -443,7 +445,7 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
     const { framesTotal, vat, installation, transportation, grand } = totals();
     return {
       id: `quo-${crypto.randomUUID()}`,
-      quote_number: nextQuoteNumber(quotes.map((quote) => quote.quote_number)),
+      quote_number: quoteNumber,
       created_at: now.toISOString(),
       valid_until: validUntil.toISOString(),
       validity_days: QUOTE_VALIDITY_DAYS,
@@ -472,6 +474,9 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
     notes = '';
     productionDays = '';
     costs = { installation: '', transportation: '' };
+    form.querySelector('[data-role="document-number"]').value = nextQuoteNumber(
+      quotes.map((quote) => quote.quote_number)
+    );
     form.querySelectorAll('[data-customer]').forEach((input) => {
       input.value = '';
     });
@@ -579,8 +584,10 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
     const index = Number(element.dataset.index);
     if (!frames[index]) return;
     frames[index] = { ...frames[index], [field]: element.value };
-    if (field === 'description' || field === 'quantity') {
+    if (['description', 'quantity', 'width', 'height'].includes(field)) {
       renderPlanPreview();
+    }
+    if (field === 'description' || field === 'quantity') {
       const heading = planPositionsEl.querySelector(`.quote-plan-position:nth-child(${index + 1}) strong`);
       if (heading) {
         heading.textContent = `Frame ${index + 1}${frames[index].description ? ` · ${frames[index].description}` : ''}${quantityOf(frames[index]) > 1 ? ` · ${quantityOf(frames[index])} units` : ''}`;
@@ -691,12 +698,17 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     showError('');
+    const quoteNumber = form.querySelector('[data-role="document-number"]').value.trim();
+    if (!quoteNumber) return showError('Please enter a quote number.');
+    if (quotes.some((quote) => String(quote.quote_number ?? '').trim().toLowerCase() === quoteNumber.toLowerCase())) {
+      return showError('That quote number is already in use. Please enter a different number.');
+    }
     if (!customer.name.trim() || !customer.phone.trim()) return showError('Customer name and phone are required.');
     if (!productionDays) return showError('Please select a production time.');
     const incomplete = frames.findIndex((frame) => !(parseFloat(frame.width) > 0) || !(parseFloat(frame.height) > 0));
     if (incomplete !== -1) return showError(`Frame ${incomplete + 1} needs a width and height.`);
 
-    const quote = buildQuote();
+    const quote = buildQuote(quoteNumber);
     const nextQuotes = [...quotes, quote];
     const saveError = saveQuotes(nextQuotes);
     if (saveError) return showError(saveError);

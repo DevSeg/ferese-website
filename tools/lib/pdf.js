@@ -329,11 +329,17 @@ export const buildInvoiceDocDefinition = ({ invoice, customer, frames, logoBase6
 
 export const buildQuoteDocDefinition = ({ quote, customer, frames, logoBase64 = '' }) => {
   const framesTotal = parseFloat(quote.total_amount || 0);
+  const compactQuote = frames.length <= 12;
   const vat = vatFor(framesTotal);
   const installation = parseFloat(quote.installation_cost || 0);
   const transportation = parseFloat(quote.transportation_cost || 0);
   const grand = framesTotal + vat + installation + transportation;
-  const cell = (text, extra = {}) => ({ text: String(text ?? ''), fontSize: 8, margin: [4, 4, 4, 4], ...extra });
+  const cell = (text, extra = {}) => ({
+    text: String(text ?? ''),
+    fontSize: compactQuote ? 7.5 : 8,
+    margin: compactQuote ? [3, 3, 3, 3] : [4, 4, 4, 4],
+    ...extra,
+  });
   const tableBody = [[
     { text: '#', bold: true, fontSize: 8, color: '#ffffff', fillColor: INK, alignment: 'center', margin: [4, 6, 4, 6] },
     { text: 'Description', bold: true, fontSize: 8, color: '#ffffff', fillColor: INK, margin: [4, 6, 4, 6] },
@@ -344,6 +350,16 @@ export const buildQuoteDocDefinition = ({ quote, customer, frames, logoBase64 = 
 
   frames.forEach((frame, index) => {
     const quantity = quantityOf(frame);
+    const width = parseFloat(frame.width) || 0;
+    const height = parseFloat(frame.height) || 0;
+    const measuredArea = width * height;
+    const billedArea = billableArea(width, height);
+    const squareMetreRate = rateFor(frame.finish_type, frame.frame_type || 'small');
+    const areaBreakdown = [
+      `Area: ${width} × ${height} = ${measuredArea.toFixed(2)} m²`,
+      ...(measuredArea < billedArea ? [`billed as ${billedArea.toFixed(2)} m²`] : []),
+      `Rate: ${money(squareMetreRate)}/m²`,
+    ].join(' · ');
     const specifications = [
       frame.finish_type,
       `${frame.frame_type || 'small'} frame`,
@@ -358,8 +374,24 @@ export const buildQuoteDocDefinition = ({ quote, customer, frames, logoBase64 = 
       cell(index + 1, { alignment: 'center', color: MUTED }),
       {
         stack: [
-          { text: frame.description || `Frame ${index + 1}`, fontSize: 8, bold: true, margin: [4, 4, 4, 1] },
-          { text: specifications, fontSize: 6.5, color: MUTED, margin: [4, 0, 4, 4] },
+          {
+            text: frame.description || `Frame ${index + 1}`,
+            fontSize: compactQuote ? 7.5 : 8,
+            bold: true,
+            margin: compactQuote ? [3, 2, 3, 0] : [4, 4, 4, 1],
+          },
+          {
+            text: specifications,
+            fontSize: compactQuote ? 6 : 6.5,
+            color: MUTED,
+            margin: compactQuote ? [3, 0, 3, 2] : [4, 0, 4, 4],
+          },
+          {
+            text: areaBreakdown,
+            fontSize: compactQuote ? 6 : 6.5,
+            color: MUTED,
+            margin: compactQuote ? [3, 0, 3, 2] : [4, 0, 4, 4],
+          },
         ],
       },
       cell(dims(frame)),
@@ -382,30 +414,46 @@ export const buildQuoteDocDefinition = ({ quote, customer, frames, logoBase64 = 
   const notes = quote.notes
     ? [{ text: 'Notes', fontSize: 8, bold: true, color: INK, margin: [0, 0, 0, 2] }, { text: quote.notes, fontSize: 8, color: MUTED, lineHeight: 1.3 }]
     : [{ text: ' ' }];
-  const singleFrames = frames
-    .map((frame, index) =>
-      frame.panel_type === 'single'
-        ? `Frame ${index + 1} · ${frame.opening_direction === 'up_down' ? 'Up/down' : 'Sliding'}`
-        : null
-    )
-    .filter(Boolean);
-  const doubleFrames = frames
-    .map((frame, index) =>
-      frame.panel_type !== 'single'
-        ? `Frame ${index + 1} · ${frame.opening_direction === 'up_down' ? 'Up/down' : 'Sliding'}`
-        : null
-    )
-    .filter(Boolean);
-  const frameList = (items) => items.length ? items.join(', ') : 'None';
+  const locations = quote.locations?.length
+    ? quote.locations
+    : [{ id: 'location-1', name: quote.location || 'Room 1' }];
+  const locationGroups = new Map(
+    locations.map((location, index) => [
+      String(location.id || `location-${index + 1}`),
+      { name: location.name || `Room ${index + 1}`, frames: [] },
+    ])
+  );
+  frames.forEach((frame, index) => {
+    const locationId = String(frame.layout_location_id || locations[0]?.id || 'location-1');
+    const group = locationGroups.get(locationId) || locationGroups.values().next().value;
+    if (!group) return;
+    const panel = PANEL_TYPES[frame.panel_type]?.label || (frame.panel_type === 'single' ? 'Single panel' : 'Double panel');
+    const opening = frame.opening_direction === 'up_down' ? 'Up/down' : 'Sliding';
+    group.frames.push(`Frame ${index + 1} · ${panel} · ${opening}`);
+  });
+  const populatedLocationGroups = [...locationGroups.values()].filter((group) => group.frames.length);
+  const framePlanColumns = [[], []];
+  const columnLoads = [0, 0];
+  populatedLocationGroups.forEach((group) => {
+    const column = columnLoads[0] <= columnLoads[1] ? 0 : 1;
+    framePlanColumns[column].push(
+      { text: group.name, fontSize: 8, bold: true, color: INK, margin: [0, 0, 0, 2] },
+      { text: group.frames.join('\n'), fontSize: 7.5, color: MUTED, lineHeight: 1.15, margin: [0, 0, 0, 6] }
+    );
+    columnLoads[column] += group.frames.length + 1;
+  });
+  const framePlanDetails = populatedLocationGroups.length
+    ? framePlanColumns.map((stack) => ({ width: '*', stack }))
+    : [{ width: '*', text: 'No frames added.', fontSize: 8, color: MUTED }];
 
   return {
     pageSize: 'A4',
     pageMargins: [40, 36, 40, 40],
     content: [
       headerBlock(logoBase64),
-      { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 1, lineColor: LINE }], margin: [0, 6, 0, 18] },
+      { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 1, lineColor: LINE }], margin: [0, 6, 0, 12] },
       { text: 'QUOTATION', fontSize: 26, bold: true, color: INK, characterSpacing: 2 },
-      { text: 'Pleated net frames · made to measure', fontSize: 9, color: MUTED, margin: [0, 2, 0, 18] },
+      { text: 'Pleated net frames · made to measure', fontSize: 9, color: MUTED, margin: [0, 2, 0, 10] },
       {
         columns: [
           {
@@ -429,10 +477,14 @@ export const buildQuoteDocDefinition = ({ quote, customer, frames, logoBase64 = 
             ],
           },
         ],
-        margin: [0, 0, 0, 18],
+        margin: [0, 0, 0, 12],
       },
       {
-        table: { headerRows: 1, widths: [28, '*', 78, 40, 100], body: tableBody },
+        table: {
+          headerRows: 1,
+          widths: compactQuote ? [24, '*', 72, 34, 88] : [28, '*', 78, 40, 100],
+          body: tableBody,
+        },
         layout: {
           hLineWidth: (index) => (index === 0 || index === 1 ? 0 : 0.5),
           vLineWidth: () => 0,
@@ -445,10 +497,10 @@ export const buildQuoteDocDefinition = ({ quote, customer, frames, logoBase64 = 
       },
       {
         columns: [
-          { width: '*', stack: notes, margin: [0, 18, 20, 0] },
+          { width: '*', stack: notes, margin: [0, 10, 20, 0] },
           {
             width: 210,
-            margin: [0, 18, 0, 0],
+            margin: [0, 10, 0, 0],
             table: { widths: ['*', 'auto'], body: totals },
             layout: {
               hLineWidth: (index, node) => (index === node.table.body.length - 1 ? 0 : 0.5),
@@ -462,51 +514,34 @@ export const buildQuoteDocDefinition = ({ quote, customer, frames, logoBase64 = 
           },
         ],
       },
-      { text: 'PAYMENT & DELIVERY TERMS', fontSize: 8, bold: true, color: INK, margin: [0, 18, 0, 4] },
+      { text: 'PAYMENT & DELIVERY TERMS', fontSize: 8, bold: true, color: INK, margin: [0, 10, 0, 4] },
       { text: 'Payment: A 60% down payment is required to confirm the order, with the remaining 40% payable upon installation.', fontSize: 8, color: MUTED, margin: [0, 0, 0, 3] },
       { text: `Delivery: Orders typically take ${quote.production_days || '3–6 working days'} to complete.`, fontSize: 8, color: MUTED, margin: [0, 0, 0, 3] },
       { text: `Validity: This quotation is valid for ${quote.validity_days || 14} days from the date of issue.`, fontSize: 8, color: MUTED },
-      { text: 'Please do not make any payment into an account other than the account details provided by FÈRÈSÉ.', fontSize: 7.5, color: MUTED, alignment: 'right', margin: [0, 14, 0, 0] },
+      { text: 'Please do not make any payment into an account other than the account details provided by FÈRÈSÉ.', fontSize: 7.5, color: MUTED, alignment: 'right', margin: [0, 8, 0, 0] },
       {
         columns: [
           { width: '*', text: COMPANY.name, fontSize: 7.5, color: MUTED },
           { width: 'auto', text: `${COMPANY.phone}  ·  ${COMPANY.email}\n${COMPANY.location}`, fontSize: 7.5, color: MUTED, alignment: 'right', lineHeight: 1.4 },
         ],
-        margin: [0, 18, 0, 0],
+        margin: [0, 8, 0, 0],
       },
-      { text: 'Thank you for considering FÈRÈSÉ Blinds & Nets.', fontSize: 8, bold: true, color: INK, alignment: 'center', margin: [0, 12, 0, 0] },
+      { text: 'Thank you for considering FÈRÈSÉ Blinds & Nets.', fontSize: 8, bold: true, color: INK, alignment: 'center', margin: [0, 6, 0, 0] },
       { text: '', pageBreak: 'before' },
       headerBlock(logoBase64),
       { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 1, lineColor: LINE }], margin: [0, 6, 0, 12] },
       { text: 'FRAME LAYOUT', fontSize: 23, bold: true, color: INK, alignment: 'center', margin: [0, 2, 0, 3] },
-      { text: 'Where each pleated net is installed, and how it opens', fontSize: 9, color: MUTED, alignment: 'center', margin: [0, 0, 0, 14] },
-      { text: 'FRAME POSITION', fontSize: 11, bold: true, color: INK, margin: [0, 0, 0, 7] },
-      { svg: renderFramePlanSvg(frames, quote.locations), width: 515, alignment: 'center' },
-      { text: 'FRAME PLAN | OPENING DIRECTION', fontSize: 11, bold: true, color: INK, margin: [0, 12, 0, 8] },
+      { text: 'Where each pleated net is installed, and how it opens', fontSize: 9, color: MUTED, alignment: 'center', margin: [0, 0, 0, 8] },
+      { text: 'FRAME POSITION', fontSize: 10, bold: true, color: INK, margin: [0, 0, 0, 3] },
+      { svg: renderFramePlanSvg(frames, locations, { compact: true }), width: 515, alignment: 'center' },
+      { text: 'FRAME PLAN | OPENING DIRECTION', fontSize: 10, bold: true, color: INK, margin: [0, 4, 0, 4] },
       {
         columns: [
-          {
-            width: '*',
-            stack: [
-              { text: 'SINGLE PANEL', fontSize: 10, bold: true, color: '#ffffff', fillColor: INK, margin: [8, 7, 8, 4] },
-              { text: 'One panel slides along the frame.', fontSize: 8, color: MUTED, margin: [8, 4, 8, 7] },
-              { text: `APPLIES TO: ${frameList(singleFrames)}`, fontSize: 8, bold: true, color: INK, margin: [8, 5, 8, 8] },
-            ],
-            fillColor: PAPER,
-          },
-          {
-            width: '*',
-            stack: [
-              { text: 'DOUBLE PANEL (WITH DIVIDER)', fontSize: 10, bold: true, color: '#ffffff', fillColor: INK, margin: [8, 7, 8, 4] },
-              { text: 'Two panels meet at the divider.', fontSize: 8, color: MUTED, margin: [8, 4, 8, 7] },
-              { text: `APPLIES TO: ${frameList(doubleFrames)}`, fontSize: 8, bold: true, color: INK, margin: [8, 5, 8, 8] },
-            ],
-            fillColor: PAPER,
-          },
+          ...framePlanDetails,
         ],
         columnGap: 12,
       },
-      { text: 'FÈRÈSÉ Blinds & Nets  |  Frame Plan', fontSize: 8, color: MUTED, margin: [0, 18, 0, 0] },
+      { text: 'FÈRÈSÉ Blinds & Nets  |  Frame Plan', fontSize: 8, color: MUTED, margin: [0, 8, 0, 0] },
     ],
     defaultStyle: { font: 'Condensed', fontSize: 9, color: INK },
   };

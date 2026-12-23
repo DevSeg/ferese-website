@@ -123,6 +123,7 @@ export const mountInvoiceGenerator = (root) => {
   let notes = '';
   let productionDays = '';
   let costs = { installation: '', transportation: '' };
+  let discountAmount = 0;
   let sourceQuoteId = null;
 
   root.innerHTML = `
@@ -131,11 +132,13 @@ export const mountInvoiceGenerator = (root) => {
         <section class="inv-card">
           <h3>Customer</h3>
           <div class="calc-grid">
+            <label>Invoice Number<input type="text" data-role="document-number" value="${escapeHtml(nextInvoiceNumber(invoices.map((invoice) => invoice.invoice_number)))}" autocomplete="off" required></label>
             <label>Name *<input type="text" data-customer="name" autocomplete="name"></label>
             <label>Phone *<input type="tel" data-customer="phone" autocomplete="tel"></label>
             <label>Email<input type="email" data-customer="email" autocomplete="email"></label>
             <label>WhatsApp<input type="tel" data-customer="whatsapp"></label>
           </div>
+          <p class="calc-hint">The invoice number is generated automatically and can be changed. Each saved invoice must have a unique number.</p>
         </section>
 
         <section class="inv-card inv-card-accent">
@@ -164,6 +167,7 @@ export const mountInvoiceGenerator = (root) => {
             </label>
             <label>Installation Cost (₦)<input type="number" step="0.01" min="0" data-cost="installation"></label>
             <label>Transportation Cost (₦)<input type="number" step="0.01" min="0" data-cost="transportation"></label>
+            <label data-role="discount-field" hidden>Discount (₦)<input type="number" step="0.01" min="0" data-role="discount" value="0"></label>
           </div>
           <label class="inv-notes">Notes<textarea rows="2" data-role="notes" placeholder="Notes for this invoice..."></textarea></label>
         </section>
@@ -173,6 +177,7 @@ export const mountInvoiceGenerator = (root) => {
           <div><span>VAT (${(VAT_RATE * 100).toFixed(1)}%)</span><strong data-role="vat-total">${formatNaira(0)}</strong></div>
           <div data-role="install-row" hidden><span>Installation</span><strong data-role="install-total"></strong></div>
           <div data-role="transport-row" hidden><span>Transportation</span><strong data-role="transport-total"></strong></div>
+          <div data-role="discount-row" hidden><span>Discount</span><strong data-role="discount-total"></strong></div>
           <div class="inv-grand"><span>Grand Total</span><strong data-role="grand-total">${formatNaira(0)}</strong></div>
         </section>
 
@@ -194,6 +199,8 @@ export const mountInvoiceGenerator = (root) => {
   const frameCountEl = root.querySelector('[data-role="frame-count"]');
   const savedListEl = root.querySelector('[data-role="saved-list"]');
   const errorEl = root.querySelector('[data-role="error"]');
+  const discountFieldEl = root.querySelector('[data-role="discount-field"]');
+  const discountInputEl = root.querySelector('[data-role="discount"]');
 
   const framePrice = (f) =>
     calculateFramePrice(f.frame_type, f.width, f.height, f.panel_type, f.number_of_doors, f.finish_type) * quantityOf(f);
@@ -203,17 +210,21 @@ export const mountInvoiceGenerator = (root) => {
     const vat = vatFor(framesTotal);
     const install = parseFloat(costs.installation) || 0;
     const transport = parseFloat(costs.transportation) || 0;
-    return { framesTotal, vat, install, transport, grand: framesTotal + vat + install + transport };
+    const gross = framesTotal + vat + install + transport;
+    return { framesTotal, vat, install, transport, gross, grand: Math.max(0, gross - discountAmount) };
   };
 
   const renderTotals = () => {
-    const { framesTotal, vat, install, transport, grand } = totals();
+    const { framesTotal, vat, install, transport, gross, grand } = totals();
     root.querySelector('[data-role="frames-total"]').textContent = formatNaira(framesTotal);
     root.querySelector('[data-role="vat-total"]').textContent = formatNaira(vat);
     root.querySelector('[data-role="install-row"]').hidden = install <= 0;
     root.querySelector('[data-role="install-total"]').textContent = formatNaira(install);
     root.querySelector('[data-role="transport-row"]').hidden = transport <= 0;
     root.querySelector('[data-role="transport-total"]').textContent = formatNaira(transport);
+    root.querySelector('[data-role="discount-row"]').hidden = discountAmount <= 0;
+    root.querySelector('[data-role="discount-total"]').textContent = `-${formatNaira(discountAmount)}`;
+    discountInputEl.max = String(gross);
     root.querySelector('[data-role="grand-total"]').textContent = formatNaira(grand);
   };
 
@@ -338,6 +349,12 @@ export const mountInvoiceGenerator = (root) => {
     productionDays = '';
     costs = { installation: '', transportation: '' };
     sourceQuoteId = null;
+    discountAmount = 0;
+    discountFieldEl.hidden = true;
+    discountInputEl.value = '0';
+    form.querySelector('[data-role="document-number"]').value = nextInvoiceNumber(
+      invoices.map((invoice) => invoice.invoice_number)
+    );
     form.querySelectorAll('[data-customer]').forEach((el) => {
       el.value = '';
     });
@@ -357,6 +374,9 @@ export const mountInvoiceGenerator = (root) => {
     frames = quote.frames.map((frame) => ({ ...frame }));
     expanded = 0;
     sourceQuoteId = quote.id;
+    discountAmount = 0;
+    discountFieldEl.hidden = false;
+    discountInputEl.value = '0';
     customer = {
       name: quote.customer?.name || '',
       phone: quote.customer?.phone || '',
@@ -387,7 +407,7 @@ export const mountInvoiceGenerator = (root) => {
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const buildInvoice = () => {
+  const buildInvoice = (invoiceNumber) => {
     const pricedFrames = frames.map((f) => ({
       ...f,
       quantity: quantityOf(f),
@@ -396,7 +416,7 @@ export const mountInvoiceGenerator = (root) => {
     const { framesTotal, vat, install, transport, grand } = totals();
     return {
       id: `inv-${Date.now()}`,
-      invoice_number: nextInvoiceNumber(invoices.map((i) => i.invoice_number)),
+      invoice_number: invoiceNumber,
       created_at: new Date().toISOString(),
       status: 'draft',
       customer: { ...customer },
@@ -407,7 +427,7 @@ export const mountInvoiceGenerator = (root) => {
       transportation_cost: transport,
       total_amount: framesTotal,
       vat_amount: vat,
-      discount_amount: 0,
+      discount_amount: discountAmount,
       amount_paid: 0,
       grand_total: grand,
       source_quote_id: sourceQuoteId,
@@ -423,6 +443,16 @@ export const mountInvoiceGenerator = (root) => {
     if (el.dataset.cost) {
       costs = { ...costs, [el.dataset.cost]: el.value };
       renderTotals();
+      return;
+    }
+    if (el.dataset.role === 'discount') {
+      discountAmount = Math.max(0, parseFloat(el.value) || 0);
+      renderTotals();
+      if (discountAmount > totals().gross) {
+        showError('Discount cannot be greater than the invoice total.');
+      } else {
+        showError('');
+      }
       return;
     }
     if (el.dataset.role === 'notes') {
@@ -509,12 +539,18 @@ export const mountInvoiceGenerator = (root) => {
     event.preventDefault();
     showError('');
 
+    const invoiceNumber = form.querySelector('[data-role="document-number"]').value.trim();
+    if (!invoiceNumber) return showError('Please enter an invoice number.');
+    if (invoices.some((invoice) => String(invoice.invoice_number ?? '').trim().toLowerCase() === invoiceNumber.toLowerCase())) {
+      return showError('That invoice number is already in use. Please enter a different number.');
+    }
     if (!customer.name.trim() || !customer.phone.trim()) return showError('Customer name and phone are required.');
     if (!productionDays) return showError('Please select production days.');
     const incomplete = frames.findIndex((f) => !(parseFloat(f.width) > 0) || !(parseFloat(f.height) > 0));
     if (incomplete !== -1) return showError(`Frame ${incomplete + 1} needs a width and height.`);
+    if (discountAmount > totals().gross) return showError('Discount cannot be greater than the invoice total.');
 
-    const invoice = buildInvoice();
+    const invoice = buildInvoice(invoiceNumber);
     const sourceQuoteIdForInvoice = invoice.source_quote_id;
     const nextInvoices = [...invoices, invoice];
     const saveError = saveInvoices(nextInvoices);

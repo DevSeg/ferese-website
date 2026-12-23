@@ -45,7 +45,10 @@ local storage. Quotes include individually named room plans, draggable frames
 that can be positioned anywhere inside each room, a two-page PDF, acceptance
 status, and a 14-day validity period. Marking a quote accepted enables **Use
 for invoice**, which loads its customer, frame, and cost details into the
-Invoice Generator for review before an invoice is created.
+Invoice Generator for review before an invoice is created. Quote and invoice
+numbers are generated automatically but can be changed before saving; duplicate
+numbers are rejected. Invoices created from quotes support an optional fixed
+discount in naira, shown in the invoice totals and PDF.
 
 ### Changing the password
 
