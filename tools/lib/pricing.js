@@ -3,6 +3,7 @@
 
 export const PANEL_TYPES = {
   single: { key: 'single', label: 'Single Panel', surcharge: 0, panels: 1 },
+  double: { key: 'double', label: 'Double Panel', surcharge: 15000, panels: 1 },
   double_magnet: { key: 'double_magnet', label: 'Double Panel + Magnet', surcharge: 20000, panels: 2 },
   double_woolpie: { key: 'double_woolpie', label: 'Double panel + Woolpie', surcharge: 15000, panels: 2 },
 };
@@ -11,9 +12,8 @@ export const FINISH_TYPES = ['Nets Only', 'Blind Only', 'Blind and Net'];
 
 // Rate (₦) per square metre, keyed by finish type then frame type.
 export const FINISH_PRICING = {
-  'Nets Only': { small: 38500, big: 45000 },
+  'Nets Only': { small: 35000, big: 40000 },
   'Blind Only': { small: 60000, big: 70000 },
-  'Blind only': { small: 60000, big: 70000 }, // legacy casing
   'Blind and Net': { small: 75000, big: 85000 },
 };
 

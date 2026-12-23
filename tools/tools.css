@@ -182,11 +182,55 @@
 .inv-saved-item span { color: var(--muted); font-size: 10px; }
 .inv-saved-tools { display: flex; gap: 6px; }
 .inv-saved-tools button { padding: 6px 9px; font-size: 9px; }
+.quote-saved-tools { flex-wrap: wrap; justify-content: flex-end; }
+.quote-saved-details { min-width: 115px; }
+.quote-status { display: inline-block; margin-top: 5px; color: var(--orange) !important; font-size: 9px !important; font-weight: 700; }
+.quote-status.is-accepted { color: var(--ink) !important; }
+
+.quote-plan-card h3 { margin-bottom: 0; }
+.quote-plan-preview { overflow: hidden; border: 1px solid var(--line); background: #fff; touch-action: none; }
+.quote-plan-svg { display: block; width: 100%; height: auto; user-select: none; }
+.quote-plan-svg .plan-marker { cursor: grab; }
+.quote-plan-svg .plan-marker:active { cursor: grabbing; }
+.quote-plan-svg .plan-frame-line { stroke-linecap: round; }
+.quote-plan-position-list { display: grid; gap: 10px; margin-top: 14px; }
+.quote-plan-position {
+  display: grid;
+  grid-template-columns: minmax(110px, .8fr) minmax(120px, .7fr) minmax(130px, 1fr) 42px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.quote-plan-position strong { color: var(--ink); font-size: 11px; }
+.quote-plan-position label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.quote-plan-position select {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  text-transform: none;
+}
+.quote-plan-position input[type="range"] { width: 100%; accent-color: var(--orange); }
+.quote-plan-position > span { color: var(--muted); font-size: 10px; text-align: right; }
 
 @media (max-width: 900px) {
   .tools-page { padding: 40px 6% 72px; }
   .inv-layout { grid-template-columns: 1fr; }
   .inv-saved { position: static; }
+  .quote-plan-position { grid-template-columns: minmax(120px, 1fr) minmax(120px, .8fr); }
 }
 
 @media (max-width: 650px) {
@@ -196,4 +240,8 @@
   .calc-frame { padding: 16px; }
   .calc-frame-head { align-items: flex-start; }
   .inv-submit .button { width: 100%; }
+  .quote-plan-position { grid-template-columns: 1fr; }
+  .quote-plan-position > span { text-align: left; }
+  .inv-saved-item { align-items: flex-start; flex-direction: column; }
+  .quote-saved-tools { justify-content: flex-start; }
 }

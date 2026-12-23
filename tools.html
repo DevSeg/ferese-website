@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f6f5f0">
-    <meta name="description" content="FÈRÈSÉ tools — calculate pleated net frame prices and cutting lists, and generate frame invoices as PDF.">
+    <meta name="description" content="FÈRÈSÉ tools — calculate frame prices, generate quotes with frame-position plans, and create invoices as PDFs.">
     <title>Tools | FÈRÈSÉ Blinds &amp; Nets</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,17 +39,22 @@
     <main class="tools-page">
       <div class="tools-head">
         <p class="eyebrow"><span class="eyebrow-line"></span> Internal tools</p>
-        <h1>Frame calculator &amp;<br><em>invoice generator.</em></h1>
-        <p>Price a pleated net frame with its cutting list, or build a full invoice and download it as a PDF. Everything runs in your browser — nothing is uploaded.</p>
+        <h1>Frame calculator,<br><em>quotes &amp; invoices.</em></h1>
+        <p>Price pleated net frames, prepare a quote with a frame-position plan, or generate an invoice. Everything runs in your browser — nothing is uploaded.</p>
       </div>
 
       <div class="tools-tabs" role="tablist" aria-label="Tools">
         <button class="tools-tab" type="button" role="tab" id="tab-calculator" aria-controls="panel-calculator" aria-selected="true">Frame Calculator</button>
+        <button class="tools-tab" type="button" role="tab" id="tab-quote" aria-controls="panel-quote" aria-selected="false">Quote Generator</button>
         <button class="tools-tab" type="button" role="tab" id="tab-invoice" aria-controls="panel-invoice" aria-selected="false">Invoice Generator</button>
       </div>
 
       <section class="tools-panel" id="panel-calculator" role="tabpanel" aria-labelledby="tab-calculator">
         <div id="frame-calculator"></div>
+      </section>
+
+      <section class="tools-panel" id="panel-quote" role="tabpanel" aria-labelledby="tab-quote" hidden>
+        <div id="quote-generator"></div>
       </section>
 
       <section class="tools-panel" id="panel-invoice" role="tabpanel" aria-labelledby="tab-invoice" hidden>

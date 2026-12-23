@@ -89,8 +89,9 @@ const loadInvoices = () => {
 const saveInvoices = (invoices) => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(invoices));
-  } catch {
-    /* storage full or unavailable — the invoice still exists in memory */
+    return '';
+  } catch (error) {
+    return `Could not save invoices in this browser: ${error.message}`;
   }
 };
 
@@ -122,6 +123,7 @@ export const mountInvoiceGenerator = (root) => {
   let notes = '';
   let productionDays = '';
   let costs = { installation: '', transportation: '' };
+  let sourceQuoteId = null;
 
   root.innerHTML = `
     <div class="inv-layout">
@@ -335,6 +337,7 @@ export const mountInvoiceGenerator = (root) => {
     notes = '';
     productionDays = '';
     costs = { installation: '', transportation: '' };
+    sourceQuoteId = null;
     form.querySelectorAll('[data-customer]').forEach((el) => {
       el.value = '';
     });
@@ -347,6 +350,41 @@ export const mountInvoiceGenerator = (root) => {
       el.value = DEFAULTS[el.dataset.field];
     });
     renderFrames();
+  };
+
+  const prefillFromQuote = (quote) => {
+    defaults = { ...DEFAULTS, ...(quote.defaults || {}) };
+    frames = quote.frames.map((frame) => ({ ...frame }));
+    expanded = 0;
+    sourceQuoteId = quote.id;
+    customer = {
+      name: quote.customer?.name || '',
+      phone: quote.customer?.phone || '',
+      email: quote.customer?.email || '',
+      whatsapp: quote.customer?.whatsapp || '',
+    };
+    notes = quote.notes || '';
+    productionDays = PRODUCTION_DAYS.includes(quote.production_days) ? quote.production_days : '';
+    costs = {
+      installation: String(quote.installation_cost || ''),
+      transportation: String(quote.transportation_cost || ''),
+    };
+
+    form.querySelectorAll('[data-customer]').forEach((input) => {
+      input.value = customer[input.dataset.customer];
+    });
+    form.querySelector('[data-role="production-days"]').value = productionDays;
+    form.querySelector('[data-role="notes"]').value = notes;
+    form.querySelectorAll('[data-cost]').forEach((input) => {
+      input.value = costs[input.dataset.cost];
+    });
+    form.querySelectorAll('[data-prefix="default"]').forEach((select) => {
+      select.value = defaults[select.dataset.field];
+    });
+    renderFrames();
+    showError(`Quote ${quote.quote_number} loaded. Review the details, then generate the invoice.`);
+    errorEl.classList.add('is-success');
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const buildInvoice = () => {
@@ -372,6 +410,7 @@ export const mountInvoiceGenerator = (root) => {
       discount_amount: 0,
       amount_paid: 0,
       grand_total: grand,
+      source_quote_id: sourceQuoteId,
     };
   };
 
@@ -458,8 +497,10 @@ export const mountInvoiceGenerator = (root) => {
         button.disabled = false;
       }
     } else if (action === 'delete') {
-      invoices = invoices.filter((i) => i.id !== button.dataset.id);
-      saveInvoices(invoices);
+      const nextInvoices = invoices.filter((i) => i.id !== button.dataset.id);
+      const saveError = saveInvoices(nextInvoices);
+      if (saveError) return showError(saveError);
+      invoices = nextInvoices;
       renderSaved();
     }
   });
@@ -474,9 +515,17 @@ export const mountInvoiceGenerator = (root) => {
     if (incomplete !== -1) return showError(`Frame ${incomplete + 1} needs a width and height.`);
 
     const invoice = buildInvoice();
-    invoices = [...invoices, invoice];
-    saveInvoices(invoices);
+    const sourceQuoteIdForInvoice = invoice.source_quote_id;
+    const nextInvoices = [...invoices, invoice];
+    const saveError = saveInvoices(nextInvoices);
+    if (saveError) return showError(saveError);
+    invoices = nextInvoices;
     renderSaved();
+    if (sourceQuoteIdForInvoice) {
+      window.dispatchEvent(new CustomEvent('ferese:quote-invoiced', {
+        detail: { quoteId: sourceQuoteIdForInvoice, invoiceNumber: invoice.invoice_number },
+      }));
+    }
 
     const submitButton = form.querySelector('button[type="submit"]');
     submitButton.disabled = true;
@@ -500,4 +549,5 @@ export const mountInvoiceGenerator = (root) => {
 
   renderFrames();
   renderSaved();
+  return { prefillFromQuote };
 };

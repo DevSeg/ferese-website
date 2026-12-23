@@ -2,8 +2,9 @@
 // Layout follows the FÈRÈSÉ invoice template: logo + contact pill header,
 // customer block, frames table, totals, and footer notes.
 
-import { billableArea, rateFor, vatFor, VAT_RATE } from './pricing.js';
+import { billableArea, rateFor, vatFor, VAT_RATE, quantityOf, PANEL_TYPES } from './pricing.js';
 import { formatDate } from './invoice.js';
+import { renderFramePlanSvg } from './framePlan.js';
 
 const PDFMAKE_CDN = 'https://cdn.jsdelivr.net/npm/pdfmake@0.2.20/build/pdfmake.min.js';
 const PDFMAKE_FONTS_CDN = 'https://cdn.jsdelivr.net/npm/pdfmake@0.2.20/build/vfs_fonts.js';
@@ -326,6 +327,191 @@ export const buildInvoiceDocDefinition = ({ invoice, customer, frames, logoBase6
   };
 };
 
+export const buildQuoteDocDefinition = ({ quote, customer, frames, logoBase64 = '' }) => {
+  const framesTotal = parseFloat(quote.total_amount || 0);
+  const vat = vatFor(framesTotal);
+  const installation = parseFloat(quote.installation_cost || 0);
+  const transportation = parseFloat(quote.transportation_cost || 0);
+  const grand = framesTotal + vat + installation + transportation;
+  const cell = (text, extra = {}) => ({ text: String(text ?? ''), fontSize: 8, margin: [4, 4, 4, 4], ...extra });
+  const tableBody = [[
+    { text: '#', bold: true, fontSize: 8, color: '#ffffff', fillColor: INK, alignment: 'center', margin: [4, 6, 4, 6] },
+    { text: 'Description', bold: true, fontSize: 8, color: '#ffffff', fillColor: INK, margin: [4, 6, 4, 6] },
+    { text: 'Size', bold: true, fontSize: 8, color: '#ffffff', fillColor: INK, margin: [4, 6, 4, 6] },
+    { text: 'Qty', bold: true, fontSize: 8, color: '#ffffff', fillColor: INK, alignment: 'center', margin: [4, 6, 4, 6] },
+    { text: 'Amount', bold: true, fontSize: 8, color: '#ffffff', fillColor: INK, alignment: 'right', margin: [4, 6, 4, 6] },
+  ]];
+
+  frames.forEach((frame, index) => {
+    const quantity = quantityOf(frame);
+    const specifications = [
+      frame.finish_type,
+      `${frame.frame_type || 'small'} frame`,
+      PANEL_TYPES[frame.panel_type]?.label,
+      frame.colour ? `${frame.colour} frame` : '',
+      frame.net_colour ? `${frame.net_colour} net` : '',
+      frame.opening_direction === 'up_down' ? 'Up/down opening' : 'Sliding opening',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    tableBody.push([
+      cell(index + 1, { alignment: 'center', color: MUTED }),
+      {
+        stack: [
+          { text: frame.description || `Frame ${index + 1}`, fontSize: 8, bold: true, margin: [4, 4, 4, 1] },
+          { text: specifications, fontSize: 6.5, color: MUTED, margin: [4, 0, 4, 4] },
+        ],
+      },
+      cell(dims(frame)),
+      cell(quantity, { alignment: 'center' }),
+      cell(money((parseFloat(frame.price) || 0) * quantity), { alignment: 'right', bold: true }),
+    ]);
+  });
+
+  const totals = [
+    [{ text: 'Frames subtotal', fontSize: 9, color: MUTED }, { text: money(framesTotal), fontSize: 9, alignment: 'right' }],
+    [{ text: `VAT (${(VAT_RATE * 100).toFixed(1)}%)`, fontSize: 9, color: MUTED }, { text: money(vat), fontSize: 9, alignment: 'right' }],
+  ];
+  if (installation > 0) totals.push([{ text: 'Installation', fontSize: 9, color: MUTED }, { text: money(installation), fontSize: 9, alignment: 'right' }]);
+  if (transportation > 0) totals.push([{ text: 'Transportation', fontSize: 9, color: MUTED }, { text: money(transportation), fontSize: 9, alignment: 'right' }]);
+  totals.push([
+    { text: 'TOTAL QUOTED', fontSize: 10, bold: true, color: INK, fillColor: PAPER, margin: [6, 7, 6, 7] },
+    { text: money(grand), fontSize: 12, bold: true, color: ORANGE, alignment: 'right', fillColor: PAPER, margin: [6, 5, 6, 5] },
+  ]);
+
+  const notes = quote.notes
+    ? [{ text: 'Notes', fontSize: 8, bold: true, color: INK, margin: [0, 0, 0, 2] }, { text: quote.notes, fontSize: 8, color: MUTED, lineHeight: 1.3 }]
+    : [{ text: ' ' }];
+  const singleFrames = frames
+    .map((frame, index) =>
+      frame.panel_type === 'single'
+        ? `Frame ${index + 1} · ${frame.opening_direction === 'up_down' ? 'Up/down' : 'Sliding'}`
+        : null
+    )
+    .filter(Boolean);
+  const doubleFrames = frames
+    .map((frame, index) =>
+      frame.panel_type !== 'single'
+        ? `Frame ${index + 1} · ${frame.opening_direction === 'up_down' ? 'Up/down' : 'Sliding'}`
+        : null
+    )
+    .filter(Boolean);
+  const frameList = (items) => items.length ? items.join(', ') : 'None';
+
+  return {
+    pageSize: 'A4',
+    pageMargins: [40, 36, 40, 40],
+    content: [
+      headerBlock(logoBase64),
+      { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 1, lineColor: LINE }], margin: [0, 6, 0, 18] },
+      { text: 'QUOTATION', fontSize: 26, bold: true, color: INK, characterSpacing: 2 },
+      { text: 'Pleated net frames · made to measure', fontSize: 9, color: MUTED, margin: [0, 2, 0, 18] },
+      {
+        columns: [
+          {
+            width: '*',
+            stack: [
+              sectionLabel('Prepared for'),
+              { text: customer?.name || 'N/A', fontSize: 12, bold: true, color: INK },
+              customer?.phone ? { text: customer.phone, fontSize: 8.5, color: MUTED, margin: [0, 2, 0, 0] } : { text: '' },
+              customer?.email ? { text: customer.email, fontSize: 8.5, color: MUTED, margin: [0, 1, 0, 0] } : { text: '' },
+              customer?.whatsapp ? { text: `WhatsApp: ${customer.whatsapp}`, fontSize: 8.5, color: MUTED, margin: [0, 1, 0, 0] } : { text: '' },
+            ],
+          },
+          {
+            width: 190,
+            stack: [
+              sectionLabel('Quote details'),
+              infoRow('Quote No', quote.quote_number),
+              infoRow('Date', formatDate(quote.created_at)),
+              infoRow('Valid until', formatDate(quote.valid_until)),
+              infoRow('Location', quote.location || COMPANY.location),
+            ],
+          },
+        ],
+        margin: [0, 0, 0, 18],
+      },
+      {
+        table: { headerRows: 1, widths: [28, '*', 78, 40, 100], body: tableBody },
+        layout: {
+          hLineWidth: (index) => (index === 0 || index === 1 ? 0 : 0.5),
+          vLineWidth: () => 0,
+          hLineColor: () => LINE,
+          paddingLeft: () => 0,
+          paddingRight: () => 0,
+          paddingTop: () => 0,
+          paddingBottom: () => 0,
+        },
+      },
+      {
+        columns: [
+          { width: '*', stack: notes, margin: [0, 18, 20, 0] },
+          {
+            width: 210,
+            margin: [0, 18, 0, 0],
+            table: { widths: ['*', 'auto'], body: totals },
+            layout: {
+              hLineWidth: (index, node) => (index === node.table.body.length - 1 ? 0 : 0.5),
+              vLineWidth: () => 0,
+              hLineColor: () => LINE,
+              paddingLeft: () => 6,
+              paddingRight: () => 6,
+              paddingTop: () => 4,
+              paddingBottom: () => 4,
+            },
+          },
+        ],
+      },
+      { text: 'PAYMENT & DELIVERY TERMS', fontSize: 8, bold: true, color: INK, margin: [0, 18, 0, 4] },
+      { text: 'Payment: A 60% down payment is required to confirm the order, with the remaining 40% payable upon installation.', fontSize: 8, color: MUTED, margin: [0, 0, 0, 3] },
+      { text: `Delivery: Orders typically take ${quote.production_days || '3–6 working days'} to complete.`, fontSize: 8, color: MUTED, margin: [0, 0, 0, 3] },
+      { text: `Validity: This quotation is valid for ${quote.validity_days || 14} days from the date of issue.`, fontSize: 8, color: MUTED },
+      { text: 'Please do not make any payment into an account other than the account details provided by FÈRÈSÉ.', fontSize: 7.5, color: MUTED, alignment: 'right', margin: [0, 14, 0, 0] },
+      {
+        columns: [
+          { width: '*', text: COMPANY.name, fontSize: 7.5, color: MUTED },
+          { width: 'auto', text: `${COMPANY.phone}  ·  ${COMPANY.email}\n${COMPANY.location}`, fontSize: 7.5, color: MUTED, alignment: 'right', lineHeight: 1.4 },
+        ],
+        margin: [0, 18, 0, 0],
+      },
+      { text: 'Thank you for considering FÈRÈSÉ Blinds & Nets.', fontSize: 8, bold: true, color: INK, alignment: 'center', margin: [0, 12, 0, 0] },
+      { text: '', pageBreak: 'before' },
+      headerBlock(logoBase64),
+      { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 1, lineColor: LINE }], margin: [0, 6, 0, 12] },
+      { text: 'FRAME LAYOUT', fontSize: 23, bold: true, color: INK, alignment: 'center', margin: [0, 2, 0, 3] },
+      { text: 'Where each pleated net is installed, and how it opens', fontSize: 9, color: MUTED, alignment: 'center', margin: [0, 0, 0, 14] },
+      { text: 'FRAME POSITION', fontSize: 11, bold: true, color: INK, margin: [0, 0, 0, 7] },
+      { svg: renderFramePlanSvg(frames), width: 515, alignment: 'center' },
+      { text: 'FRAME PLAN | OPENING DIRECTION', fontSize: 11, bold: true, color: INK, margin: [0, 12, 0, 8] },
+      {
+        columns: [
+          {
+            width: '*',
+            stack: [
+              { text: 'SINGLE PANEL', fontSize: 10, bold: true, color: '#ffffff', fillColor: INK, margin: [8, 7, 8, 4] },
+              { text: 'One panel slides along the frame.', fontSize: 8, color: MUTED, margin: [8, 4, 8, 7] },
+              { text: `APPLIES TO: ${frameList(singleFrames)}`, fontSize: 8, bold: true, color: INK, margin: [8, 5, 8, 8] },
+            ],
+            fillColor: PAPER,
+          },
+          {
+            width: '*',
+            stack: [
+              { text: 'DOUBLE PANEL (WITH DIVIDER)', fontSize: 10, bold: true, color: '#ffffff', fillColor: INK, margin: [8, 7, 8, 4] },
+              { text: 'Two panels meet at the divider.', fontSize: 8, color: MUTED, margin: [8, 4, 8, 7] },
+              { text: `APPLIES TO: ${frameList(doubleFrames)}`, fontSize: 8, bold: true, color: INK, margin: [8, 5, 8, 8] },
+            ],
+            fillColor: PAPER,
+          },
+        ],
+        columnGap: 12,
+      },
+      { text: 'FÈRÈSÉ Blinds & Nets  |  Frame Plan', fontSize: 8, color: MUTED, margin: [0, 18, 0, 0] },
+    ],
+    defaultStyle: { font: 'Condensed', fontSize: 9, color: INK },
+  };
+};
+
 const savePdf = async (pdfMake, docDefinition, filename) => {
   const pdf = pdfMake.createPdf(docDefinition);
   const blob = await new Promise((resolve, reject) => pdf.getBlob(resolve, reject));
@@ -344,6 +530,14 @@ export const downloadInvoicePdf = async (data) => {
   const pdfMake = await loadPdfMake();
   const docDefinition = buildInvoiceDocDefinition(data);
   const filename = `${data.invoice?.invoice_number || 'invoice'}.pdf`;
+  await savePdf(pdfMake, docDefinition, filename);
+  return filename;
+};
+
+export const downloadQuotePdf = async (data) => {
+  const pdfMake = await loadPdfMake();
+  const docDefinition = buildQuoteDocDefinition(data);
+  const filename = `${data.quote?.quote_number || 'quote'}.pdf`;
   await savePdf(pdfMake, docDefinition, filename);
   return filename;
 };

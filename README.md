@@ -1,7 +1,7 @@
 # ferese-website
 
 Static marketing site for FÈRÈSÉ Blinds & Nets, plus an internal tools page
-(frame calculator + invoice generator) at `/tools`.
+(frame calculator, quote generator, and invoice generator) at `/tools`.
 
 ## Protecting the tools page
 
@@ -34,9 +34,17 @@ Copy `.env.example` to `.env.local` and fill in your values.
 
 - `/tools` and `/tools.html`
 - `/tools/tools.js`, `/tools/tools.css`
-- `/tools/lib/*` (pricing, PDF, invoice, cutting-list logic)
-- `/tools/frame-calculator.js`, `/tools/invoice-generator.js`
+- `/tools/lib/*` (pricing, PDF, quote, invoice, frame-plan, cutting-list logic)
+- `/tools/frame-calculator.js`, `/tools/quote-generator.js`, `/tools/invoice-generator.js`
 - `/tools/assets/*`, `/tools/fonts/*`
+
+## Quote and invoice tools
+
+The Quote Generator stores quotes separately from invoices in the browser's
+local storage. Quotes include a draggable frame-position plan, a two-page PDF,
+acceptance status, and a 14-day validity period. Marking a quote accepted
+enables **Use for invoice**, which loads its customer, frame, and cost details
+into the Invoice Generator for review before an invoice is created.
 
 ### Changing the password
 
