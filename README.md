@@ -41,10 +41,11 @@ Copy `.env.example` to `.env.local` and fill in your values.
 ## Quote and invoice tools
 
 The Quote Generator stores quotes separately from invoices in the browser's
-local storage. Quotes include a draggable frame-position plan, a two-page PDF,
-acceptance status, and a 14-day validity period. Marking a quote accepted
-enables **Use for invoice**, which loads its customer, frame, and cost details
-into the Invoice Generator for review before an invoice is created.
+local storage. Quotes include individually named room plans, draggable frames
+that can be positioned anywhere inside each room, a two-page PDF, acceptance
+status, and a 14-day validity period. Marking a quote accepted enables **Use
+for invoice**, which loads its customer, frame, and cost details into the
+Invoice Generator for review before an invoice is created.
 
 ### Changing the password
 

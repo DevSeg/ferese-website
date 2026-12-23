@@ -16,7 +16,7 @@ import {
 import { PRODUCTION_DAYS, formatDate } from './lib/invoice.js';
 import { QUOTE_VALIDITY_DAYS, nextQuoteNumber } from './lib/quote.js';
 import { downloadQuotePdf } from './lib/pdf.js';
-import { renderFramePlanSvg } from './lib/framePlan.js';
+import { getFramePlanGeometry, renderFramePlanSvg } from './lib/framePlan.js';
 
 const STORAGE_KEY = 'ferese.quotes.v1';
 const LOGO_URL = new URL('./assets/ferese-logo.png', import.meta.url).href;
@@ -28,22 +28,32 @@ const DEFAULTS = {
   net_colour: 'black',
   opening_direction: 'sliding',
 };
-const WALLS = [
-  { value: 'top', label: 'Top wall' },
-  { value: 'right', label: 'Right wall' },
-  { value: 'bottom', label: 'Bottom wall' },
-  { value: 'left', label: 'Left wall' },
-];
-
-const makeFrame = (defaults, index = 0, count = 1) => ({
-  ...defaults,
-  width: '',
-  height: '',
-  description: '',
-  quantity: 1,
-  layout_wall: 'bottom',
-  layout_position: Math.round(((index + 1) / (count + 1)) * 100),
-});
+const makeFrame = (defaults, locationId, index = 0) => {
+  const startingPositions = [
+    [50, 50],
+    [28, 32],
+    [72, 32],
+    [28, 68],
+    [72, 68],
+    [50, 22],
+    [50, 78],
+    [20, 50],
+    [80, 50],
+    [38, 50],
+    [62, 50],
+  ];
+  const [layout_x, layout_y] = startingPositions[index % startingPositions.length];
+  return {
+    ...defaults,
+    width: '',
+    height: '',
+    description: '',
+    quantity: 1,
+    layout_location_id: locationId,
+    layout_x,
+    layout_y,
+  };
+};
 
 const escapeHtml = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (char) => ({
@@ -137,7 +147,9 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
   const loaded = loadQuotes();
   let quotes = loaded.quotes;
   let defaults = { ...DEFAULTS };
-  let frames = [makeFrame(defaults)];
+  let locations = [{ id: 'room-1', name: 'Room 1' }];
+  let activeLocationId = locations[0].id;
+  let frames = [makeFrame(defaults, activeLocationId)];
   let customer = { name: '', phone: '', email: '', whatsapp: '' };
   let notes = '';
   let productionDays = '';
@@ -174,7 +186,11 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
 
         <section class="inv-card quote-plan-card">
           <h3>Frame Layout &amp; Position</h3>
-          <p class="calc-hint">Drag a numbered frame to another wall or adjust its position below. A quantity shares one position; add separate frame lines when identical frames belong in different places. The drawing is indicative and not to scale.</p>
+          <div class="quote-plan-toolbar">
+            <p class="calc-hint">Add a location for each room. Choose a location for every frame, then drag the frame inside its room or use the horizontal and vertical controls. The plan is indicative and not to scale.</p>
+            <button type="button" class="calc-add" data-action="add-location">+ Add Location</button>
+          </div>
+          <div class="quote-plan-location-list" data-role="plan-locations"></div>
           <div class="quote-plan-preview" data-role="plan-preview"></div>
           <div class="quote-plan-position-list" data-role="plan-positions"></div>
         </section>
@@ -221,6 +237,7 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
   const frameCountEl = root.querySelector('[data-role="frame-count"]');
   const savedListEl = root.querySelector('[data-role="saved-list"]');
   const errorEl = root.querySelector('[data-role="error"]');
+  const planLocationsEl = root.querySelector('[data-role="plan-locations"]');
   const planPreviewEl = root.querySelector('[data-role="plan-preview"]');
   const planPositionsEl = root.querySelector('[data-role="plan-positions"]');
 
@@ -264,7 +281,25 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
   };
 
   const renderPlanPreview = () => {
-    planPreviewEl.innerHTML = renderFramePlanSvg(frames);
+    planPreviewEl.innerHTML = renderFramePlanSvg(frames, locations);
+  };
+
+  const renderPlanLocations = () => {
+    planLocationsEl.innerHTML = locations
+      .map(
+        (location, index) => `
+        <div class="quote-plan-location" data-location-id="${escapeHtml(location.id)}">
+          <label>Location ${index + 1}
+            <input type="text" data-location-name="${escapeHtml(location.id)}" value="${escapeHtml(location.name)}" aria-label="Location ${index + 1} name">
+          </label>
+          ${
+            locations.length > 1
+              ? `<button type="button" class="calc-frame-tools calc-remove" data-action="remove-location" data-location-id="${escapeHtml(location.id)}">Remove location</button>`
+              : ''
+          }
+        </div>`
+      )
+      .join('');
   };
 
   const renderPlanPositions = () => {
@@ -273,15 +308,14 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
         (frame, index) => `
         <div class="quote-plan-position">
           <strong>Frame ${index + 1}${frame.description ? ` · ${escapeHtml(frame.description)}` : ''}${quantityOf(frame) > 1 ? ` · ${quantityOf(frame)} units` : ''}</strong>
-          <label>Wall
-            <select data-layout-field="layout_wall" data-index="${index}">
-              ${WALLS.map(({ value, label }) => `<option value="${value}"${frame.layout_wall === value ? ' selected' : ''}>${label}</option>`).join('')}
-            </select>
+          <label>Horizontal position
+            <input type="range" min="0" max="100" step="1" value="${frame.layout_x}" data-layout-field="layout_x" data-index="${index}" aria-label="Frame ${index + 1} horizontal position">
           </label>
-          <label>Position along wall
-            <input type="range" min="0" max="100" step="1" value="${frame.layout_position}" data-layout-field="layout_position" data-index="${index}" aria-label="Frame ${index + 1} position along wall">
+          <span data-position-value="x" data-index="${index}">${frame.layout_x}%</span>
+          <label>Vertical position
+            <input type="range" min="0" max="100" step="1" value="${frame.layout_y}" data-layout-field="layout_y" data-index="${index}" aria-label="Frame ${index + 1} vertical position">
           </label>
-          <span>${frame.layout_position}%</span>
+          <span data-position-value="y" data-index="${index}">${frame.layout_y}%</span>
         </div>`
       )
       .join('');
@@ -289,16 +323,17 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
 
   const syncPlanPositions = () => {
     frames.forEach((frame, index) => {
-      const wallSelect = planPositionsEl.querySelector(`[data-layout-field="layout_wall"][data-index="${index}"]`);
-      const positionInput = planPositionsEl.querySelector(`[data-layout-field="layout_position"][data-index="${index}"]`);
-      const positionText = positionInput?.parentElement?.nextElementSibling;
-      if (wallSelect) wallSelect.value = frame.layout_wall;
-      if (positionInput) positionInput.value = String(frame.layout_position);
-      if (positionText) positionText.textContent = `${frame.layout_position}%`;
+      ['x', 'y'].forEach((axis) => {
+        const slider = planPositionsEl.querySelector(`[data-layout-field="layout_${axis}"][data-index="${index}"]`);
+        const value = planPositionsEl.querySelector(`[data-position-value="${axis}"][data-index="${index}"]`);
+        if (slider) slider.value = String(frame[`layout_${axis}`]);
+        if (value) value.textContent = `${frame[`layout_${axis}`]}%`;
+      });
     });
   };
 
   const renderPlan = () => {
+    renderPlanLocations();
     renderPlanPreview();
     renderPlanPositions();
   };
@@ -331,6 +366,13 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
             </label>
             <label>Quantity
               <input type="number" step="1" min="1" data-field="quantity" data-index="${index}" value="${frame.quantity}">
+            </label>
+            <label>Location
+              <select data-field="layout_location_id" data-index="${index}">
+                ${locations
+                  .map((location) => `<option value="${escapeHtml(location.id)}"${frame.layout_location_id === location.id ? ' selected' : ''}>${escapeHtml(location.name)}</option>`)
+                  .join('')}
+              </select>
             </label>
           </div>
           <details class="calc-specs-wrap">
@@ -408,6 +450,7 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
       status: 'pending',
       customer: { ...customer },
       defaults: { ...defaults },
+      locations: locations.map((location) => ({ ...location })),
       frames: pricedFrames,
       notes: notes || null,
       production_days: productionDays || null,
@@ -422,7 +465,9 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
 
   const resetForm = () => {
     defaults = { ...DEFAULTS };
-    frames = [makeFrame(defaults)];
+    locations = [{ id: 'room-1', name: 'Room 1' }];
+    activeLocationId = locations[0].id;
+    frames = [makeFrame(defaults, activeLocationId)];
     customer = { name: '', phone: '', email: '', whatsapp: '' };
     notes = '';
     productionDays = '';
@@ -442,7 +487,7 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
   };
 
   planPreviewEl.addEventListener('pointerdown', (event) => {
-    const marker = event.target.closest('[data-frame-index]');
+    const marker = event.target.closest('.plan-marker[data-frame-index]');
     if (!marker) return;
     draggingFrame = Number(marker.dataset.frameIndex);
     planPreviewEl.setPointerCapture(event.pointerId);
@@ -453,19 +498,14 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
     if (draggingFrame === null || !frames[draggingFrame]) return;
     const svg = planPreviewEl.querySelector('svg');
     const rect = svg.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) / rect.width) * 720;
-    const y = ((event.clientY - rect.top) / rect.height) * 410;
-    const room = { x: 135, y: 58, width: 450, height: 260 };
-    const distances = [
-      { wall: 'top', distance: Math.abs(y - room.y), position: ((x - room.x - 32) / (room.width - 64)) * 100 },
-      { wall: 'bottom', distance: Math.abs(y - room.y - room.height), position: ((x - room.x - 32) / (room.width - 64)) * 100 },
-      { wall: 'left', distance: Math.abs(x - room.x), position: ((y - room.y - 28) / (room.height - 56)) * 100 },
-      { wall: 'right', distance: Math.abs(x - room.x - room.width), position: ((y - room.y - 28) / (room.height - 56)) * 100 },
-    ].sort((a, b) => a.distance - b.distance)[0];
+    const geometry = getFramePlanGeometry(locations);
+    const room = geometry.rooms.find((item) => item.id === frames[draggingFrame].layout_location_id) || geometry.rooms[0];
+    const x = ((event.clientX - rect.left) / rect.width) * geometry.width;
+    const y = ((event.clientY - rect.top) / rect.height) * geometry.height;
     frames[draggingFrame] = {
       ...frames[draggingFrame],
-      layout_wall: distances.wall,
-      layout_position: Math.round(Math.min(100, Math.max(0, distances.position))),
+      layout_x: Math.round(Math.min(100, Math.max(0, ((x - room.x - geometry.framePadding) / (room.width - geometry.framePadding * 2)) * 100))),
+      layout_y: Math.round(Math.min(100, Math.max(0, ((y - room.y - geometry.framePadding) / (room.height - geometry.framePadding * 2)) * 100))),
     };
     renderPlanPreview();
     syncPlanPositions();
@@ -494,6 +534,20 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
 
   root.addEventListener('input', (event) => {
     const element = event.target;
+    if (element.dataset.locationName) {
+      locations = locations.map((location) =>
+        location.id === element.dataset.locationName ? { ...location, name: element.value } : location
+      );
+      renderPlanPreview();
+      framesEl.querySelectorAll('select[data-field="layout_location_id"]').forEach((select) => {
+        const selected = select.value;
+        select.innerHTML = locations
+          .map((location) => `<option value="${escapeHtml(location.id)}">${escapeHtml(location.name)}</option>`)
+          .join('');
+        select.value = selected;
+      });
+      return;
+    }
     if (element.dataset.customer) {
       customer = { ...customer, [element.dataset.customer]: element.value };
       return;
@@ -510,7 +564,7 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
     if (element.dataset.layoutField) {
       const index = Number(element.dataset.index);
       if (!frames[index]) return;
-      frames[index] = { ...frames[index], [element.dataset.layoutField]: element.dataset.layoutField === 'layout_position' ? Number(element.value) : element.value };
+      frames[index] = { ...frames[index], [element.dataset.layoutField]: Number(element.value) };
       renderPlanPreview();
       syncPlanPositions();
       return;
@@ -525,7 +579,13 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
     const index = Number(element.dataset.index);
     if (!frames[index]) return;
     frames[index] = { ...frames[index], [field]: element.value };
-    if (field === 'description' || field === 'quantity') renderPlan();
+    if (field === 'description' || field === 'quantity') {
+      renderPlanPreview();
+      const heading = planPositionsEl.querySelector(`.quote-plan-position:nth-child(${index + 1}) strong`);
+      if (heading) {
+        heading.textContent = `Frame ${index + 1}${frames[index].description ? ` · ${frames[index].description}` : ''}${quantityOf(frames[index]) > 1 ? ` · ${quantityOf(frames[index])} units` : ''}`;
+      }
+    }
     refreshTotals();
   });
 
@@ -533,16 +593,6 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
     const element = event.target;
     if (element.dataset.role === 'production-days') {
       productionDays = element.value;
-      return;
-    }
-    if (element.dataset.layoutField) {
-      const index = Number(element.dataset.index);
-      if (!frames[index]) return;
-      frames[index] = {
-        ...frames[index],
-        [element.dataset.layoutField]: element.dataset.layoutField === 'layout_position' ? Number(element.value) : element.value,
-      };
-      renderPlan();
       return;
     }
     if (element.tagName !== 'SELECT' || !element.dataset.field) return;
@@ -553,6 +603,7 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
     const index = Number(element.closest('.quote-frame')?.dataset.index);
     if (!frames[index]) return;
     frames[index] = { ...frames[index], [element.dataset.field]: element.value };
+    if (element.dataset.field === 'layout_location_id') activeLocationId = element.value;
     renderFrames();
   });
 
@@ -563,7 +614,32 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
     const index = Number(button.dataset.index);
 
     if (action === 'add') {
-      frames = [...frames, makeFrame(defaults, frames.length, frames.length + 1)];
+      const position = frames.filter((frame) => frame.layout_location_id === activeLocationId).length;
+      frames = [...frames, makeFrame(defaults, activeLocationId, position)];
+      renderFrames();
+    } else if (action === 'add-location') {
+      const location = { id: `room-${crypto.randomUUID()}`, name: `Room ${locations.length + 1}` };
+      locations = [...locations, location];
+      activeLocationId = location.id;
+      renderFrames();
+    } else if (action === 'remove-location') {
+      if (locations.length <= 1) return;
+      const remaining = locations.filter((location) => location.id !== button.dataset.locationId);
+      const fallbackId = remaining[0].id;
+      let nextPosition = frames.filter((frame) => frame.layout_location_id === fallbackId).length;
+      frames = frames.map((frame) => {
+        if (frame.layout_location_id !== button.dataset.locationId) return frame;
+        const position = makeFrame(defaults, fallbackId, nextPosition);
+        nextPosition += 1;
+        return {
+          ...frame,
+          layout_location_id: fallbackId,
+          layout_x: position.layout_x,
+          layout_y: position.layout_y,
+        };
+      });
+      locations = remaining;
+      if (activeLocationId === button.dataset.locationId) activeLocationId = fallbackId;
       renderFrames();
     } else if (action === 'remove' && frames.length > 1) {
       frames = frames.filter((_, frameIndex) => frameIndex !== index);
@@ -593,6 +669,7 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
           quote,
           customer: quote.customer,
           frames: quote.frames,
+          locations: quote.locations,
           logoBase64: await readLogoBase64(),
         });
         showError(`${quote.quote_number} PDF downloaded.`, true);
@@ -635,6 +712,7 @@ export const mountQuoteGenerator = (root, { onConvertToInvoice = () => {} } = {}
         quote,
         customer: quote.customer,
         frames: quote.frames,
+        locations: quote.locations,
         logoBase64: await readLogoBase64(),
       });
     } catch (error) {

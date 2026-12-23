@@ -481,7 +481,7 @@ export const buildQuoteDocDefinition = ({ quote, customer, frames, logoBase64 = 
       { text: 'FRAME LAYOUT', fontSize: 23, bold: true, color: INK, alignment: 'center', margin: [0, 2, 0, 3] },
       { text: 'Where each pleated net is installed, and how it opens', fontSize: 9, color: MUTED, alignment: 'center', margin: [0, 0, 0, 14] },
       { text: 'FRAME POSITION', fontSize: 11, bold: true, color: INK, margin: [0, 0, 0, 7] },
-      { svg: renderFramePlanSvg(frames), width: 515, alignment: 'center' },
+      { svg: renderFramePlanSvg(frames, quote.locations), width: 515, alignment: 'center' },
       { text: 'FRAME PLAN | OPENING DIRECTION', fontSize: 11, bold: true, color: INK, margin: [0, 12, 0, 8] },
       {
         columns: [

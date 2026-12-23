@@ -188,15 +188,48 @@
 .quote-status.is-accepted { color: var(--ink) !important; }
 
 .quote-plan-card h3 { margin-bottom: 0; }
+.quote-plan-toolbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.quote-plan-toolbar .calc-hint { flex: 1; }
+.quote-plan-location-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.quote-plan-location {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.quote-plan-location label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.quote-plan-location input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  text-transform: none;
+}
+.quote-plan-location > button { flex-shrink: 0; padding: 7px 9px; font-size: 9px; }
 .quote-plan-preview { overflow: hidden; border: 1px solid var(--line); background: #fff; touch-action: none; }
 .quote-plan-svg { display: block; width: 100%; height: auto; user-select: none; }
 .quote-plan-svg .plan-marker { cursor: grab; }
 .quote-plan-svg .plan-marker:active { cursor: grabbing; }
-.quote-plan-svg .plan-frame-line { stroke-linecap: round; }
+.quote-plan-svg .plan-marker text { pointer-events: none; }
 .quote-plan-position-list { display: grid; gap: 10px; margin-top: 14px; }
 .quote-plan-position {
   display: grid;
-  grid-template-columns: minmax(110px, .8fr) minmax(120px, .7fr) minmax(130px, 1fr) 42px;
+  grid-template-columns: minmax(130px, .8fr) minmax(120px, 1fr) 42px minmax(120px, 1fr) 42px;
   align-items: center;
   gap: 12px;
   padding: 12px;
@@ -230,7 +263,10 @@
   .tools-page { padding: 40px 6% 72px; }
   .inv-layout { grid-template-columns: 1fr; }
   .inv-saved { position: static; }
-  .quote-plan-position { grid-template-columns: minmax(120px, 1fr) minmax(120px, .8fr); }
+  .quote-plan-position { grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr) 42px; }
+  .quote-plan-position > strong { grid-column: 1 / -1; }
+  .quote-plan-position > label:nth-of-type(2) { grid-column: 1 / 2; }
+  .quote-plan-position > span[data-position-value="y"] { grid-column: 3 / 4; }
 }
 
 @media (max-width: 650px) {
@@ -241,7 +277,12 @@
   .calc-frame-head { align-items: flex-start; }
   .inv-submit .button { width: 100%; }
   .quote-plan-position { grid-template-columns: 1fr; }
+  .quote-plan-position > strong,
+  .quote-plan-position > label:nth-of-type(2),
+  .quote-plan-position > span[data-position-value="y"] { grid-column: auto; }
   .quote-plan-position > span { text-align: left; }
+  .quote-plan-toolbar { align-items: stretch; flex-direction: column; }
+  .quote-plan-toolbar .calc-add { align-self: flex-start; }
   .inv-saved-item { align-items: flex-start; flex-direction: column; }
   .quote-saved-tools { justify-content: flex-start; }
 }
